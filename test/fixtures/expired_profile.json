@@ -1,0 +1,6 @@
+{
+  "shareCredentialsVersion": 1,
+  "endpoint": "https://sharing.example.com/delta-sharing",
+  "bearerToken": "expired-token",
+  "expirationTime": "2020-01-01T00:00:00Z"
+}

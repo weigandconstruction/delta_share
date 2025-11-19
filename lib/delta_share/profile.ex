@@ -1,0 +1,179 @@
+defmodule DeltaShare.Profile do
+  @moduledoc """
+  Handles Delta Sharing profile loading and validation.
+
+  A Delta Sharing profile is a JSON file containing:
+  - `shareCredentialsVersion` - Version of the profile format
+  - `endpoint` - The Delta Sharing server URL
+  - `bearerToken` - Authentication token
+  - `expirationTime` (optional) - Token expiration timestamp
+  """
+
+  @enforce_keys [:endpoint, :bearer_token]
+  defstruct [
+    :endpoint,
+    :bearer_token,
+    :expiration_time,
+    :share_credentials_version
+  ]
+
+  @type t :: %__MODULE__{
+          endpoint: String.t(),
+          bearer_token: String.t(),
+          expiration_time: DateTime.t() | nil,
+          share_credentials_version: integer() | nil
+        }
+
+  @doc """
+  Loads a Delta Sharing profile from a JSON file.
+
+  ## Examples
+
+      {:ok, profile} = DeltaShare.Profile.from_file("path/to/profile.share")
+  """
+  @spec from_file(String.t()) :: {:ok, t()} | {:error, term()}
+  def from_file(path) do
+    with {:ok, contents} <- File.read(path),
+         {:ok, json} <- Jason.decode(contents) do
+      from_map(json)
+    end
+  end
+
+  @doc """
+  Loads a Delta Sharing profile from a JSON file.
+  Raises on error.
+
+  ## Examples
+
+      profile = DeltaShare.Profile.from_file!("path/to/profile.share")
+  """
+  @spec from_file!(String.t()) :: t()
+  def from_file!(path) do
+    case from_file(path) do
+      {:ok, profile} -> profile
+      {:error, reason} -> raise "Failed to load profile: #{inspect(reason)}"
+    end
+  end
+
+  @doc """
+  Creates a Profile from a map (parsed JSON).
+
+  Validates that `shareCredentialsVersion` exists and equals 1 (the only supported version).
+  Per the Delta Sharing protocol, unsupported versions should produce an error instructing
+  the user to upgrade their client.
+  """
+  @spec from_map(map()) :: {:ok, t()} | {:error, term()}
+  def from_map(map) do
+    with {:ok, endpoint} <- fetch_required(map, "endpoint"),
+         {:ok, bearer_token} <- fetch_required(map, "bearerToken"),
+         :ok <- validate_credentials_version(map["shareCredentialsVersion"]) do
+      expiration_time = parse_expiration_time(map["expirationTime"])
+
+      profile = %__MODULE__{
+        endpoint: normalize_endpoint(endpoint),
+        bearer_token: bearer_token,
+        expiration_time: expiration_time,
+        share_credentials_version: map["shareCredentialsVersion"]
+      }
+
+      {:ok, profile}
+    end
+  end
+
+  @doc """
+  Checks if the profile's bearer token has expired.
+
+  Returns `false` if no expiration time is set.
+
+  ## Examples
+
+      iex> DeltaShare.Profile.expired?(profile)
+      false
+  """
+  @spec expired?(t()) :: boolean()
+  def expired?(%__MODULE__{expiration_time: nil}), do: false
+
+  def expired?(%__MODULE__{expiration_time: expiration_time}) do
+    DateTime.compare(DateTime.utc_now(), expiration_time) == :gt
+  end
+
+  @doc """
+  Ensures the profile is not expired.
+  Raises `DeltaShare.Error` if expired.
+
+  ## Examples
+
+      DeltaShare.Profile.ensure_not_expired!(profile)
+  """
+  @spec ensure_not_expired!(t()) :: :ok
+  def ensure_not_expired!(%__MODULE__{} = profile) do
+    if expired?(profile) do
+      raise DeltaShare.Error,
+        status: nil,
+        code: "EXPIRED_TOKEN",
+        message: "Profile bearer token has expired"
+    else
+      :ok
+    end
+  end
+
+  # Private helpers
+
+  defp fetch_required(map, key) do
+    case Map.fetch(map, key) do
+      {:ok, value} when is_binary(value) and value != "" ->
+        {:ok, value}
+
+      {:ok, _} ->
+        {:error, "#{key} must be a non-empty string"}
+
+      :error ->
+        {:error, "Missing required field: #{key}"}
+    end
+  end
+
+  defp validate_credentials_version(1), do: :ok
+
+  defp validate_credentials_version(nil) do
+    {:error,
+     %DeltaShare.Error{
+       status: nil,
+       code: "UNSUPPORTED_PROFILE_VERSION",
+       message: """
+       Missing shareCredentialsVersion in profile.
+
+       The profile file is missing the required shareCredentialsVersion field.
+       Please ensure you're using a valid Delta Sharing profile file.
+       """
+     }}
+  end
+
+  defp validate_credentials_version(version) do
+    {:error,
+     %DeltaShare.Error{
+       status: nil,
+       code: "UNSUPPORTED_PROFILE_VERSION",
+       message: """
+       Unsupported shareCredentialsVersion: #{version}.
+
+       This library only supports shareCredentialsVersion 1.
+       """
+     }}
+  end
+
+  defp normalize_endpoint(endpoint) do
+    # Remove trailing slash if present
+    String.trim_trailing(endpoint, "/")
+  end
+
+  defp parse_expiration_time(nil), do: nil
+
+  defp parse_expiration_time(timestamp) when is_binary(timestamp) do
+    case DateTime.from_iso8601(timestamp) do
+      {:ok, datetime, _offset} -> datetime
+      {:error, _} -> nil
+    end
+  end
+
+  defp parse_expiration_time(_), do: nil
+end

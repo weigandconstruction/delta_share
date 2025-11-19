@@ -254,25 +254,22 @@ IO.puts("Fresh URLs expire at: #{refreshed_snapshot.end_stream_action.min_url_ex
 
 ```elixir
 def maybe_refresh_snapshot(client, share, schema, table, snapshot) do
-  if snapshot.end_stream_action do
-    expiry = DateTime.from_unix!(
-      snapshot.end_stream_action.min_url_expiration_timestamp,
-      :millisecond
-    )
+  case snapshot.end_stream_action do
+    %{min_url_expiration_timestamp: expiry_ms, refresh_token: token} when not is_nil(token) ->
+      expiry = DateTime.from_unix!(expiry_ms, :millisecond)
 
-    if DateTime.compare(DateTime.utc_now(), expiry) == :gt do
-      # URLs expired - refresh to get fresh ones
-      IO.puts("URLs expired, refreshing...")
-      {:ok, refreshed} = DeltaShare.get_table_snapshot(client, share, schema, table,
-        refresh_token: snapshot.end_stream_action.refresh_token
-      )
-      {:ok, refreshed}
-    else
-      # URLs still valid
+      if DateTime.compare(DateTime.utc_now(), expiry) == :gt do
+        # URLs expired - refresh to get fresh ones
+        IO.puts("URLs expired, refreshing...")
+        DeltaShare.get_table_snapshot(client, share, schema, table, refresh_token: token)
+      else
+        # URLs still valid
+        {:ok, snapshot}
+      end
+
+    _ ->
+      # No EndStreamAction or refresh token available
       {:ok, snapshot}
-    end
-  else
-    {:ok, snapshot}
   end
 end
 ```

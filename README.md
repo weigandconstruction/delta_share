@@ -7,17 +7,15 @@ Elixir client for the [Delta Sharing](https://delta.io/sharing/) protocol - an o
 
 ## Features
 
-- ✅ **Full Protocol Compliance** - 100% compliant with [Delta Sharing Protocol v1](https://github.com/delta-io/delta-sharing/blob/main/PROTOCOL.md) specification
-- ✅ **Dual Format Support** - Both Parquet format (legacy) and Delta format (modern) responses
-- ✅ **All 9 REST Endpoints** - Complete API coverage for shares, schemas, tables, queries, and CDF
-- ✅ **Bearer Token Authentication** - RFC 6750 compliant with profile-based credentials
-- ✅ **Time Travel** - Query tables at specific versions or timestamps for point-in-time recovery
-- ✅ **Change Data Feed (CDF)** - Track and process incremental changes between versions
-- ✅ **Predicate Pushdown** - Server-side filtering with SQL hints and JSON predicates
-- ✅ **Advanced Reader Features** - Deletion vectors, column mapping, and schema evolution
-- ✅ **EndStreamAction** - Pagination, error handling, and URL expiration metadata
-- ✅ **Refresh Tokens** - Refresh expired pre-signed URLs with the same snapshot data
-- ✅ **Production Tested** - Verified against Databricks Delta Sharing
+- **Full Protocol Compliance** - Compliant with [Delta Sharing Protocol v1](https://github.com/delta-io/delta-sharing/blob/main/PROTOCOL.md) specification
+- **Dual Format Support** - Both Parquet format and Delta format responses
+- **Bearer Token Authentication** - RFC 6750 compliant with profile-based credentials
+- **Time Travel** - Query tables at specific versions or timestamps for point-in-time recovery
+- **Change Data Feed (CDF)** - Track and process incremental changes between versions
+- **Predicate Pushdown** - Server-side filtering with SQL hints and JSON predicates
+- **Advanced Reader Features** - Deletion vectors, column mapping, and schema evolution
+- **EndStreamAction** - Pagination, error handling, and URL expiration metadata
+- **Refresh Tokens** - Refresh expired pre-signed URLs with the same snapshot data
 
 ## Installation
 
@@ -522,33 +520,6 @@ mix test test/delta_share_test.exs
 mix test --cover
 ```
 
-## Protocol Compliance
-
-This library is **100% compliant** with the [Delta Sharing Protocol v1 specification](https://github.com/delta-io/delta-sharing/blob/main/PROTOCOL.md) for both Parquet and Delta format responses.
-
-### Fully Implemented
-
-- ✅ **All 9 REST API endpoints** (list shares, schemas, tables, query, CDF, etc.)
-- ✅ **Bearer token authentication** (RFC 6750)
-- ✅ **Pagination** with maxResults and pageToken
-- ✅ **Time travel queries** (version and timestamp)
-- ✅ **Predicate pushdown** (SQL hints and JSON predicates)
-- ✅ **Change Data Feed (CDF)** with version/timestamp ranges
-- ✅ **EndStreamAction** with error handling and pagination
-- ✅ **Delta-Sharing-Capabilities** header
-- ✅ **NDJSON response parsing** (protocol, metadata, file, add, remove, cdf, endStreamAction)
-- ✅ **URL encoding** for share/schema/table names
-- ✅ **Profile expiration** checking
-- ✅ **Content-Type validation** (optional strict mode)
-- ✅ **Refresh tokens** (server implementation feature)
-
-### Testing
-
-- ✅ Comprehensive unit tests covering Parquet and Delta response formats
-- ✅ Edge case handling (missing fields, malformed data, unknown line types)
-- ✅ Error response validation for all HTTP status codes
-- ✅ Protocol compliance validated against specification
-
 ## Known Limitations
 
 ### Memory Usage with Large Datasets
@@ -582,22 +553,6 @@ end
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a PR.
-
-## License
-
-Copyright (c) 2025
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 
 ## Resources
 

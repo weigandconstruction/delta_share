@@ -25,34 +25,109 @@ mix format
 
 # Check formatting without changing files
 mix format --check-formatted
+
+# Run pre-commit checks (format, compile, test)
+mix precommit
 ```
+
+## Development Workflow
+
+**After completing a task**, always run `mix precommit` to ensure:
+- Code is properly formatted
+- Project compiles without warnings
+- All tests pass
+
+This command runs the full pre-commit suite and helps catch issues before committing.
 
 ## Architecture
 
-This is an Elixir client library for the Delta Sharing protocol. The library provides HTTP-based access to shared Delta Lake tables via bearer token authentication.
+This is a **fully spec-compliant** Elixir client library for the Delta Sharing protocol. The library provides HTTP-based access to shared Delta Lake tables via bearer token authentication.
 
-### Planned Module Structure (from design-doc.md)
+**Protocol Compliance:**
+- ✅ Fully implements Delta Sharing Protocol v1 (PROTOCOL.md)
+- ✅ Supports both Parquet and Delta response formats
+- ✅ All 9 REST API endpoints with comprehensive test coverage
+- ✅ Full capability negotiation and validation
+- ✅ EndStreamAction contract enforcement
+- ✅ Delta-Table-Version header handling
+- ✅ Response format validation (parquet/delta)
 
-- `DeltaShare` - Top-level public API with functions like `list_shares/2`, `list_schemas/3`, `list_tables/4`, `list_files/5`
-- `DeltaShare.Profile` - Parses Delta Sharing profile JSON files containing endpoint and bearer token
-- `DeltaShare.Client` - Wraps Req HTTP client with authentication headers
-- `DeltaShare.Types` - Domain structs: `Share`, `Schema`, `Table`, `File`, `TableSnapshot`
-- `DeltaShare.Query` - Builds and parses NDJSON responses from `/query` endpoint
-- `DeltaShare.Error` - Unified error struct with `:status`, `:code`, `:message`
-- `DeltaShare.DuckDB` - Optional DataFrame helpers using ADBC + DuckDB (gated behind feature detection)
+### Module Structure
 
-### Key Dependencies (to be added)
+**Core Modules:**
 
-- **Req** (~> 0.4) - HTTP client
+- `DeltaShare` - Top-level public API with all 9 REST endpoints
+- `DeltaShare.Profile` - Parses Delta Sharing profile JSON files with expiration checking
+- `DeltaShare.Client` - Wraps Req HTTP client with authentication and capabilities headers
+- `DeltaShare.Error` - Unified exception with `:status`, `:code`, `:message`
+- `DeltaShare.Query` - Builds request bodies and parses NDJSON responses
+
+**Type Modules (`DeltaShare.Types`):**
+
+- `Share`, `Schema`, `Table` - Metadata entities
+- `File`, `Protocol`, `Metadata` - Table components
+- `TableSnapshot` - Complete table snapshot (protocol + metadata + files)
+- `Action`, `ChangeDataFeed` - Change data feed types
+- `EndStreamAction` - Pagination and error handling
+
+### Key Dependencies
+
+- **Req** (~> 0.5) - HTTP client
 - **Jason** (~> 1.4) - JSON parsing
-- **ADBC/Explorer** (optional) - DataFrame support via DuckDB
+- **Plug** (~> 1.16, test only) - Test mocking
+- **ADBC/Explorer** (optional) - DataFrame support (future enhancement)
 
-### Protocol Details
+### Protocol Implementation
 
-The Delta Sharing protocol uses:
-- Standard REST endpoints for metadata (`GET /shares`, `/shares/{share}/schemas`, etc.)
-- NDJSON format for file listings via `POST /shares/{share}/schemas/{schema}/tables/{table}/query`
-- Bearer token authentication
-- Paginated responses with `maxResults` and `pageToken` parameters
+**All 9 REST Endpoints Implemented:**
 
-All public functions follow the pattern of returning `{:ok, value}` or `{:error, %DeltaShare.Error{}}`, with bang variants that raise on error.
+1. `GET /shares` - List shares
+2. `GET /shares/{share}` - Get share details
+3. `GET /shares/{share}/schemas` - List schemas
+4. `GET /shares/{share}/schemas/{schema}/tables` - List tables
+5. `GET /shares/{share}/all-tables` - List all tables
+6. `GET /shares/{share}/schemas/{schema}/tables/{table}/version` - Get version
+7. `GET /shares/{share}/schemas/{schema}/tables/{table}/metadata` - Get metadata
+8. `POST /shares/{share}/schemas/{schema}/tables/{table}/query` - Query table
+9. `GET /shares/{share}/schemas/{schema}/tables/{table}/changes` - Change data feed
+
+**Features:**
+
+- ✅ **Dual Format Support:** Parquet and Delta format responses
+- ✅ **Delta Format Features:** Deletion vectors, column mapping, advanced reader features (minReaderVersion > 1)
+- ✅ **Automatic Format Detection:** Transparently handles both formats
+- ✅ **Format Validation:** Enforces PROTOCOL.md:2566-2567 format matching requirements
+- ✅ **NDJSON Parsing:** protocol, metadata, file, add, remove, cdf, endStreamAction, deltaProtocol, deltaSingleAction
+- ✅ **Bearer Token Auth:** RFC 6750 compliant authentication
+- ✅ **Pagination:** maxResults and pageToken support
+- ✅ **Time Travel:** Version and timestamp-based queries
+- ✅ **Predicate Pushdown:** SQL and JSON predicate hints
+- ✅ **Change Data Feed:** Full CDF support with add/remove/cdf actions
+- ✅ **Capability Negotiation:** Delta-Sharing-Capabilities header with validation
+- ✅ **EndStreamAction Contract:** PROTOCOL.md:2604-2605 compliant validation
+- ✅ **Version Tracking:** Delta-Table-Version header extraction (PROTOCOL.md:1796-1802)
+- ✅ **URL Expiration:** Timestamp tracking and refresh token support
+- ✅ **Content-Type Validation:** Optional strict mode
+- ✅ **Protocol Evolution:** Unknown line type logging for forward compatibility
+
+**Server Implementation Features:**
+
+The library fully supports the `includeRefreshToken` and `refreshToken` parameters - features implemented in the official Delta Sharing reference server but not fully documented in PROTOCOL.md. When `include_refresh_token: true` is set, the server returns a `refreshToken` in the `endStreamAction` response. This token can then be passed back via `refresh_token: token` to re-fetch the same query snapshot with fresh pre-signed URLs, solving URL expiration in long-running queries.
+
+**API Pattern:**
+All public functions follow `{:ok, value} | {:error, %DeltaShare.Error{}}` with bang variants that raise.
+
+### Testing
+
+- Req.Test used for HTTP mocking
+- Comprehensive coverage of all endpoints and edge cases
+- 176 tests covering:
+  - All 9 REST API endpoints
+  - Parquet and Delta format responses
+  - Capability negotiation and validation
+  - EndStreamAction contract enforcement
+  - Delta-Table-Version header propagation
+  - Format mismatch detection
+  - Pagination and time travel
+  - Refresh token request and usage
+  - Error handling and edge cases

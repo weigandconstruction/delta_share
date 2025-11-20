@@ -75,7 +75,6 @@ This is a **fully spec-compliant** Elixir client library for the Delta Sharing p
 - **Req** (~> 0.5) - HTTP client
 - **Jason** (~> 1.4) - JSON parsing
 - **Plug** (~> 1.16, test only) - Test mocking
-- **ADBC/Explorer** (optional) - DataFrame support (future enhancement)
 
 ### Protocol Implementation
 

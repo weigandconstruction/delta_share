@@ -33,12 +33,9 @@ defmodule DeltaShare.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:adbc, "~> 0.8", optional: true},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
-      {:explorer, "~> 0.10", optional: true},
       {:jason, "~> 1.4"},
-      {:nimble_options, "~> 1.0", optional: true},
       {:req, "~> 0.5"},
       {:plug, "~> 1.16", only: :test}
     ]

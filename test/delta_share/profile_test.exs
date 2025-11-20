@@ -73,6 +73,152 @@ defmodule DeltaShare.ProfileTest do
     end
   end
 
+  describe "new/1" do
+    test "creates profile from valid keyword arguments" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://sharing.example.com/delta-sharing",
+                 bearer_token: "test-token-12345",
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == "https://sharing.example.com/delta-sharing"
+      assert profile.bearer_token == "test-token-12345"
+      assert profile.share_credentials_version == 1
+      assert profile.expiration_time == nil
+    end
+
+    test "creates profile with only required fields" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == "https://example.com"
+      assert profile.bearer_token == "token"
+    end
+
+    test "normalizes endpoint by removing trailing slash" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://example.com/api/",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == "https://example.com/api"
+    end
+
+    test "accepts expiration_time as DateTime" do
+      expiration = DateTime.utc_now() |> DateTime.add(3600, :second)
+
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 1,
+                 expiration_time: expiration
+               )
+
+      assert profile.expiration_time == expiration
+    end
+
+    test "accepts expiration_time as ISO8601 string" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 1,
+                 expiration_time: "2025-12-31T23:59:59Z"
+               )
+
+      assert %DateTime{} = profile.expiration_time
+      assert profile.expiration_time.year == 2025
+      assert profile.expiration_time.month == 12
+    end
+
+    test "returns error for missing endpoint" do
+      assert {:error, "Missing required field: endpoint"} =
+               Profile.new(bearer_token: "token", share_credentials_version: 1)
+    end
+
+    test "returns error for missing bearer_token" do
+      assert {:error, "Missing required field: bearerToken"} =
+               Profile.new(endpoint: "https://example.com", share_credentials_version: 1)
+    end
+
+    test "returns error for empty endpoint" do
+      assert {:error, "endpoint must be a non-empty string"} =
+               Profile.new(endpoint: "", bearer_token: "token", share_credentials_version: 1)
+    end
+
+    test "returns error for empty bearer_token" do
+      assert {:error, "bearerToken must be a non-empty string"} =
+               Profile.new(
+                 endpoint: "https://example.com",
+                 bearer_token: "",
+                 share_credentials_version: 1
+               )
+    end
+
+    test "returns error for unsupported version" do
+      assert {:error, %DeltaShare.Error{code: "UNSUPPORTED_PROFILE_VERSION"}} =
+               Profile.new(
+                 endpoint: "https://example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 2
+               )
+    end
+
+    test "works from environment variables pattern" do
+      # Simulate loading from env vars
+      endpoint = "https://sharing.production.com/delta-sharing"
+      token = "prod-token-abcdef"
+
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: endpoint,
+                 bearer_token: token,
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == endpoint
+      assert profile.bearer_token == token
+    end
+  end
+
+  describe "new!/1" do
+    test "creates profile successfully" do
+      profile =
+        Profile.new!(
+          endpoint: "https://example.com",
+          bearer_token: "token",
+          share_credentials_version: 1
+        )
+
+      assert profile.endpoint == "https://example.com"
+      assert profile.bearer_token == "token"
+    end
+
+    test "raises on missing required field" do
+      assert_raise RuntimeError, ~r/Failed to create profile/, fn ->
+        Profile.new!(bearer_token: "token", share_credentials_version: 1)
+      end
+    end
+
+    test "raises on unsupported version" do
+      assert_raise RuntimeError, ~r/Failed to create profile/, fn ->
+        Profile.new!(
+          endpoint: "https://example.com",
+          bearer_token: "token",
+          share_credentials_version: 999
+        )
+      end
+    end
+  end
+
   describe "from_map/1 - version validation" do
     test "accepts shareCredentialsVersion 1" do
       json = %{

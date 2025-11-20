@@ -2,11 +2,24 @@ defmodule DeltaShare.Profile do
   @moduledoc """
   Handles Delta Sharing profile loading and validation.
 
-  A Delta Sharing profile is a JSON file containing:
+  A Delta Sharing profile contains credentials for accessing a Delta Sharing server:
   - `shareCredentialsVersion` - Version of the profile format
   - `endpoint` - The Delta Sharing server URL
   - `bearerToken` - Authentication token
   - `expirationTime` (optional) - Token expiration timestamp
+
+  ## Loading Profiles
+
+  Profiles can be loaded from JSON files or created programmatically:
+
+      # From a file (traditional approach)
+      profile = DeltaShare.Profile.from_file!("config/profile.share")
+
+      # From runtime configuration (ideal for Docker/containers)
+      profile = DeltaShare.Profile.new!(
+        endpoint: System.get_env("DELTA_SHARING_ENDPOINT"),
+        bearer_token: System.get_env("DELTA_SHARING_TOKEN")
+      )
   """
 
   @enforce_keys [:endpoint, :bearer_token]
@@ -52,6 +65,69 @@ defmodule DeltaShare.Profile do
     case from_file(path) do
       {:ok, profile} -> profile
       {:error, reason} -> raise "Failed to load profile: #{inspect(reason)}"
+    end
+  end
+
+  @doc """
+  Creates a Profile from keyword arguments.
+
+  This is ideal for runtime configuration without file I/O, such as in
+  containerized environments where you load credentials from environment
+  variables or secret managers.
+
+  ## Options
+
+    * `:endpoint` - (required) The Delta Sharing server URL
+    * `:bearer_token` - (required) Authentication token
+    * `:expiration_time` - (optional) Token expiration as DateTime or ISO8601 string
+    * `:share_credentials_version` - (optional) Version number (must be 1 if provided)
+
+  ## Examples
+
+      # From keyword arguments
+      {:ok, profile} = DeltaShare.Profile.new(
+        endpoint: "https://sharing.example.com/delta-sharing",
+        bearer_token: "your-token-here"
+      )
+
+      # From environment variables
+      {:ok, profile} = DeltaShare.Profile.new(
+        endpoint: System.get_env("DELTA_SHARING_ENDPOINT"),
+        bearer_token: System.get_env("DELTA_SHARING_TOKEN")
+      )
+  """
+  @spec new(keyword()) :: {:ok, t()} | {:error, term()}
+  def new(opts) when is_list(opts) do
+    # Convert keyword list to map with string keys for from_map/1
+    map =
+      opts
+      |> Enum.into(%{}, fn
+        {:endpoint, v} -> {"endpoint", v}
+        {:bearer_token, v} -> {"bearerToken", v}
+        {:expiration_time, v} -> {"expirationTime", format_expiration_time(v)}
+        {:share_credentials_version, v} -> {"shareCredentialsVersion", v}
+        {k, v} -> {to_string(k), v}
+      end)
+
+    from_map(map)
+  end
+
+  @doc """
+  Creates a Profile from keyword arguments.
+  Raises on error.
+
+  ## Examples
+
+      profile = DeltaShare.Profile.new!(
+        endpoint: System.get_env("DELTA_SHARING_ENDPOINT"),
+        bearer_token: System.get_env("DELTA_SHARING_TOKEN")
+      )
+  """
+  @spec new!(keyword()) :: t()
+  def new!(opts) do
+    case new(opts) do
+      {:ok, profile} -> profile
+      {:error, reason} -> raise "Failed to create profile: #{inspect(reason)}"
     end
   end
 
@@ -176,4 +252,8 @@ defmodule DeltaShare.Profile do
   end
 
   defp parse_expiration_time(_), do: nil
+
+  # Converts DateTime to ISO8601 string for new/1 function
+  defp format_expiration_time(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+  defp format_expiration_time(value), do: value
 end

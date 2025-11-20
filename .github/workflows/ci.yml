@@ -17,21 +17,25 @@ jobs:
     strategy:
       matrix:
         include:
-          # Elixir 1.17 with compatible OTP versions (25-27)
-          - elixir: "1.17"
-            otp: "25"
+          # Elixir 1.17 with compatible OTP versions (26-27)
           - elixir: "1.17"
             otp: "26"
           - elixir: "1.17"
             otp: "27"
 
-          # Elixir 1.18 with compatible OTP versions (25-27)
-          - elixir: "1.18"
-            otp: "25"
+          # Elixir 1.18 with compatible OTP versions (26-27)
           - elixir: "1.18"
             otp: "26"
           - elixir: "1.18"
             otp: "27"
+
+          # Elixir 1.19 with compatible OTP versions (26-28)
+          - elixir: "1.19"
+            otp: "26"
+          - elixir: "1.19"
+            otp: "27"
+          - elixir: "1.19"
+            otp: "28"
 
     steps:
       - name: Checkout code
@@ -64,7 +68,7 @@ jobs:
 
       - name: Compile
         run: |
-          if [ "${{ matrix.elixir }}" = "1.18" ] && [ "${{ matrix.otp }}" = "27" ]; then
+          if [ "${{ matrix.elixir }}" = "1.19" ] && [ "${{ matrix.otp }}" = "28" ]; then
             mix compile --warnings-as-errors
           else
             mix compile
@@ -79,7 +83,7 @@ jobs:
 
       - name: Upload coverage reports
         uses: actions/upload-artifact@v4
-        if: matrix.elixir == '1.18' && matrix.otp == '27'
+        if: matrix.elixir == '1.19' && matrix.otp == '28'
         with:
           name: coverage-report
           path: cover/

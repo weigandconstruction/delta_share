@@ -17,6 +17,16 @@ Elixir client for the [Delta Sharing](https://delta.io/sharing/) protocol - an o
 - **EndStreamAction** - Pagination, error handling, and URL expiration metadata
 - **Refresh Tokens** - Refresh expired pre-signed URLs with the same snapshot data
 
+## Requirements
+
+- **Elixir**: 1.17 or later
+- **OTP/Erlang**: 26 or later
+
+Tested on:
+- Elixir 1.17 / OTP 26-27
+- Elixir 1.18 / OTP 26-27
+- Elixir 1.19 / OTP 26-28
+
 ## Installation
 
 Add `delta_share` to your list of dependencies in `mix.exs`:

@@ -1,7 +1,7 @@
 defmodule DeltaShare.ClientTest do
   use ExUnit.Case, async: true
 
-  alias DeltaShare.{Client, Profile, Error}
+  alias DeltaShare.{Client, Error, Profile}
 
   setup do
     profile = %Profile{

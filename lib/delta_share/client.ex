@@ -5,7 +5,7 @@ defmodule DeltaShare.Client do
   Uses Req under the hood with bearer token authentication.
   """
 
-  alias DeltaShare.{Profile, Error}
+  alias DeltaShare.{Error, Profile}
 
   @enforce_keys [:profile, :req]
   defstruct [:profile, :req, :capabilities]

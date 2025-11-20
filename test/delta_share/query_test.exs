@@ -4,13 +4,13 @@ defmodule DeltaShare.QueryTest do
   alias DeltaShare.Query
 
   alias DeltaShare.Types.{
-    File,
-    Protocol,
-    Metadata,
-    TableSnapshot,
     Action,
     ChangeDataFeed,
-    EndStreamAction
+    EndStreamAction,
+    File,
+    Metadata,
+    Protocol,
+    TableSnapshot
   }
 
   describe "build_query_body/1" do

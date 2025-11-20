@@ -107,7 +107,15 @@ defmodule DeltaShare do
   """
 
   alias DeltaShare.{Client, Error, Query}
-  alias DeltaShare.Types.{Share, Schema, Table, TableSnapshot, ChangeDataFeed}
+
+  alias DeltaShare.Types.{
+    ChangeDataFeed,
+    EndStreamAction,
+    Schema,
+    Share,
+    Table,
+    TableSnapshot
+  }
 
   @type pagination_opts :: [
           {:max_results, pos_integer()}
@@ -439,7 +447,7 @@ defmodule DeltaShare do
         validate_end_stream_action_contract(snapshot.end_stream_action, headers)
 
         # Check for errors in EndStreamAction
-        DeltaShare.Types.EndStreamAction.check_for_error!(snapshot.end_stream_action)
+        EndStreamAction.check_for_error!(snapshot.end_stream_action)
 
         {:ok, snapshot}
 
@@ -543,7 +551,7 @@ defmodule DeltaShare do
         validate_end_stream_action_contract(snapshot.end_stream_action, headers)
 
         # Check for errors in EndStreamAction
-        DeltaShare.Types.EndStreamAction.check_for_error!(snapshot.end_stream_action)
+        EndStreamAction.check_for_error!(snapshot.end_stream_action)
 
         {:ok, snapshot}
 
@@ -614,7 +622,7 @@ defmodule DeltaShare do
         validate_end_stream_action_contract(cdf.end_stream_action, headers)
 
         # Check for errors in EndStreamAction
-        DeltaShare.Types.EndStreamAction.check_for_error!(cdf.end_stream_action)
+        EndStreamAction.check_for_error!(cdf.end_stream_action)
 
         {:ok, cdf}
 

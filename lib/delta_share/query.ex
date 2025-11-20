@@ -6,13 +6,13 @@ defmodule DeltaShare.Query do
   require Logger
 
   alias DeltaShare.Types.{
-    File,
-    Protocol,
-    Metadata,
-    TableSnapshot,
     Action,
     ChangeDataFeed,
-    EndStreamAction
+    EndStreamAction,
+    File,
+    Metadata,
+    Protocol,
+    TableSnapshot
   }
 
   @type query_opt ::

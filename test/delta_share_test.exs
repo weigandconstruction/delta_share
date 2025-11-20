@@ -1,8 +1,8 @@
 defmodule DeltaShareTest do
   use ExUnit.Case, async: true
 
-  alias DeltaShare.{Client, Profile, Error}
-  alias DeltaShare.Types.{Share, Schema, Table, File, TableSnapshot, ChangeDataFeed}
+  alias DeltaShare.{Client, Error, Profile}
+  alias DeltaShare.Types.{ChangeDataFeed, File, Schema, Share, Table, TableSnapshot}
 
   setup do
     profile = %Profile{

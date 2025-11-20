@@ -1,8 +1,8 @@
 defmodule DeltaShare.TypesTest do
   use ExUnit.Case, async: true
 
-  alias DeltaShare.Types.{Share, Schema, Table, File, Protocol, Metadata, EndStreamAction}
   alias DeltaShare.Error
+  alias DeltaShare.Types.{EndStreamAction, File, Metadata, Protocol, Schema, Share, Table}
 
   describe "Share.from_map/1" do
     test "creates share from map with all fields" do

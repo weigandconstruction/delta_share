@@ -101,7 +101,7 @@ defmodule DeltaShare.MixProject do
         "compile --warning-as-errors",
         "deps.unlock --unused",
         "format",
-        "credo",
+        "credo --strict",
         "test"
       ]
     ]

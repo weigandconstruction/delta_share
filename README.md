@@ -555,23 +555,49 @@ The current implementation buffers entire NDJSON responses in memory before pars
 - **Change Data Feed**: All CDF actions are buffered before processing
 - **Peak memory**: ~3x the response size (raw bytes + split lines + parsed objects)
 
-**Workaround**: Use pagination with `max_results` to retrieve data in smaller chunks:
+**Workaround**: Use server-side pagination to retrieve data one page at a time.
+This requires opting into the `includeendstreamaction` capability so the server
+returns a `next_page_token` in the `EndStreamAction`. Process each page as it
+arrives rather than accumulating the full result in the caller.
 
 ```elixir
-{:ok, snapshot} = DeltaShare.get_table_snapshot(client, "share", "schema", "table",
-  max_results: 1000
-)
-
-# Process first batch
-process_files(snapshot.files)
-
-# Get next page if available
-if snapshot.end_stream_action && snapshot.end_stream_action.next_page_token do
-  {:ok, next_page} = DeltaShare.get_table_snapshot(client, "share", "schema", "table",
-    page_token: snapshot.end_stream_action.next_page_token
+# 1. Build a client that advertises the endStreamAction capability so the
+#    server is required to send pagination tokens.
+client =
+  DeltaShare.Client.new(profile,
+    capabilities: [include_end_stream_action: true]
   )
-end
+
+# 2. Walk pages with Stream.unfold/2 — never holding more than one page
+#    of files in memory at a time.
+pages =
+  Stream.unfold(:first, fn
+    :done ->
+      nil
+
+    token ->
+      opts = if token == :first, do: [], else: [page_token: token]
+
+      {:ok, snapshot} =
+        DeltaShare.get_table_snapshot(client, "share", "schema", "table", opts)
+
+      next =
+        case snapshot.end_stream_action do
+          %{next_page_token: t} when is_binary(t) and t != "" -> t
+          _ -> :done
+        end
+
+      {snapshot, next}
+  end)
+
+Enum.each(pages, fn snapshot ->
+  process_files(snapshot.files)
+end)
 ```
+
+Note: `limit_hint:` is also accepted by `get_table_snapshot/5`, but per the
+Delta Sharing protocol it is a non-binding hint to the server, not a cap on
+the response size. Rely on server-side pagination (above) to bound memory.
 
 **Future Enhancement**: A streaming implementation is planned that will process NDJSON responses line-by-line with constant memory usage. See `streaming.md` for details.
 

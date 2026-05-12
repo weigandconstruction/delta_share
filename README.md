@@ -286,22 +286,40 @@ end
 
 #### EndStreamAction Error Handling
 
-Always check for server-side errors in EndStreamAction:
+Server-reported stream errors are handled automatically. When the response's
+`endStreamAction` contains an `errorMessage`, the library raises a
+`DeltaShare.Error` with `code: "STREAM_ERROR"` during parsing — you do not
+need to check for this manually.
+
+If you prefer the `{:error, _}` tuple style, wrap the call and rescue:
+
+```elixir
+try do
+  DeltaShare.get_table_snapshot(advanced_client, "share", "schema", "table")
+rescue
+  e in DeltaShare.Error -> {:error, e}
+end
+```
+
+When an `EndStreamAction` is present (server opted into it via the
+`includeendstreamaction` capability), the following fields are available on
+`snapshot.end_stream_action` for introspection:
+
+- `:error_message` — set only if the server reported a stream error (the
+  library will already have raised before you see this).
+- `:refresh_token` — use with `refresh_token:` to re-fetch the same snapshot
+  with fresh pre-signed URLs.
+- `:next_page_token` — use with `page_token:` to fetch the next page.
+- `:min_url_expiration_timestamp` — earliest URL expiry in this response
+  (milliseconds since epoch).
 
 ```elixir
 {:ok, snapshot} = DeltaShare.get_table_snapshot(advanced_client, "share", "schema", "table")
 
-# Automatically validates and raises if server returned an error
-# No additional error checking needed - library handles it
-
-# For manual checking:
-if snapshot.end_stream_action do
-  case snapshot.end_stream_action.status do
-    "error" ->
-      IO.puts("Server error: #{snapshot.end_stream_action.error_message}")
-    _ ->
-      IO.puts("Query successful")
-  end
+if esa = snapshot.end_stream_action do
+  IO.inspect(esa.refresh_token, label: "refresh_token")
+  IO.inspect(esa.next_page_token, label: "next_page_token")
+  IO.inspect(esa.min_url_expiration_timestamp, label: "min_url_expiration_timestamp")
 end
 ```
 

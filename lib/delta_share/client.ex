@@ -8,6 +8,7 @@ defmodule DeltaShare.Client do
   alias DeltaShare.{Error, Profile}
 
   @enforce_keys [:profile, :req]
+  @derive {Inspect, except: [:req]}
   defstruct [:profile, :req, :capabilities]
 
   @type response_format :: :parquet | :delta

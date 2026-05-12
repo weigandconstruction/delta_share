@@ -23,3 +23,6 @@ erl_crash.dump
 delta_share-*.tar
 
 *-profile.json
+
+# Local review / planning artifacts (kept out of git for now).
+/.review/

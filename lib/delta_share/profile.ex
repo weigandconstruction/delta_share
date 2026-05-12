@@ -23,6 +23,7 @@ defmodule DeltaShare.Profile do
   """
 
   @enforce_keys [:endpoint, :bearer_token]
+  @derive {Inspect, except: [:bearer_token]}
   defstruct [
     :endpoint,
     :bearer_token,

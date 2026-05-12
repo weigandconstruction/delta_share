@@ -22,6 +22,8 @@ defmodule DeltaShare.Profile do
       )
   """
 
+  require Logger
+
   @enforce_keys [:endpoint, :bearer_token]
   @derive {Inspect, except: [:bearer_token]}
   defstruct [
@@ -65,6 +67,7 @@ defmodule DeltaShare.Profile do
   def from_file!(path) do
     case from_file(path) do
       {:ok, profile} -> profile
+      {:error, %DeltaShare.Error{} = error} -> raise error
       {:error, reason} -> raise "Failed to load profile: #{inspect(reason)}"
     end
   end
@@ -128,6 +131,7 @@ defmodule DeltaShare.Profile do
   def new!(opts) do
     case new(opts) do
       {:ok, profile} -> profile
+      {:error, %DeltaShare.Error{} = error} -> raise error
       {:error, reason} -> raise "Failed to create profile: #{inspect(reason)}"
     end
   end
@@ -142,6 +146,7 @@ defmodule DeltaShare.Profile do
   @spec from_map(map()) :: {:ok, t()} | {:error, term()}
   def from_map(map) do
     with {:ok, endpoint} <- fetch_required(map, "endpoint"),
+         :ok <- validate_endpoint(endpoint),
          {:ok, bearer_token} <- fetch_required(map, "bearerToken"),
          :ok <- validate_credentials_version(map["shareCredentialsVersion"]) do
       expiration_time = parse_expiration_time(map["expirationTime"])
@@ -241,6 +246,43 @@ defmodule DeltaShare.Profile do
   defp normalize_endpoint(endpoint) do
     # Remove trailing slash if present
     String.trim_trailing(endpoint, "/")
+  end
+
+  # Validates a profile endpoint URL. Accepts http(s) URLs with a non-empty
+  # host; warns (but allows) plain-http endpoints because the bearer token
+  # will be transmitted in cleartext. Rejects other schemes (file://, ftp://,
+  # javascript:, etc.), missing schemes, and non-binaries to protect against
+  # SSRF and malformed profile files.
+  defp validate_endpoint(endpoint) when is_binary(endpoint) do
+    case URI.parse(endpoint) do
+      %URI{scheme: "https", host: host} when is_binary(host) and host != "" ->
+        :ok
+
+      %URI{scheme: "http", host: host} when is_binary(host) and host != "" ->
+        Logger.warning(
+          "Delta Sharing endpoint uses plain HTTP — bearer token will be sent in cleartext: " <>
+            endpoint
+        )
+
+        :ok
+
+      %URI{scheme: scheme} when is_binary(scheme) and scheme not in ["http", "https"] ->
+        {:error,
+         invalid_profile_error("Endpoint scheme must be http or https, got: #{inspect(scheme)}")}
+
+      _ ->
+        {:error,
+         invalid_profile_error(
+           "Endpoint must be an http(s) URL with a host, got: #{inspect(endpoint)}"
+         )}
+    end
+  end
+
+  defp validate_endpoint(other),
+    do: {:error, invalid_profile_error("Endpoint must be a string, got: #{inspect(other)}")}
+
+  defp invalid_profile_error(message) do
+    %DeltaShare.Error{status: nil, code: "INVALID_PROFILE", message: message}
   end
 
   defp parse_expiration_time(nil), do: nil

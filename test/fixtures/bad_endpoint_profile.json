@@ -1,0 +1,5 @@
+{
+  "shareCredentialsVersion": 1,
+  "endpoint": "file:///etc/passwd",
+  "bearerToken": "should-never-be-used"
+}

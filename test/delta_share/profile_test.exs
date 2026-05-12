@@ -1,6 +1,8 @@
 defmodule DeltaShare.ProfileTest do
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureLog
+
   alias DeltaShare.Profile
 
   @fixtures_path "test/fixtures"
@@ -208,8 +210,8 @@ defmodule DeltaShare.ProfileTest do
       end
     end
 
-    test "raises on unsupported version" do
-      assert_raise RuntimeError, ~r/Failed to create profile/, fn ->
+    test "raises DeltaShare.Error on unsupported version" do
+      assert_raise DeltaShare.Error, ~r/Unsupported shareCredentialsVersion: 999/, fn ->
         Profile.new!(
           endpoint: "https://example.com",
           bearer_token: "token",
@@ -336,6 +338,153 @@ defmodule DeltaShare.ProfileTest do
 
       assert_raise DeltaShare.Error, ~r/expired/, fn ->
         Profile.ensure_not_expired!(profile)
+      end
+    end
+  end
+
+  describe "endpoint validation" do
+    # Happy paths
+
+    test "accepts https endpoint" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://sharing.example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == "https://sharing.example.com"
+    end
+
+    test "accepts https endpoint with port and path" do
+      assert {:ok, profile} =
+               Profile.new(
+                 endpoint: "https://example.com:443/delta-sharing/api",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert profile.endpoint == "https://example.com:443/delta-sharing/api"
+    end
+
+    test "accepts http endpoint but emits a cleartext warning" do
+      log =
+        capture_log(fn ->
+          assert {:ok, profile} =
+                   Profile.new(
+                     endpoint: "http://localhost:8080",
+                     bearer_token: "token",
+                     share_credentials_version: 1
+                   )
+
+          assert profile.endpoint == "http://localhost:8080"
+        end)
+
+      assert log =~ "cleartext"
+      assert log =~ "http://localhost:8080"
+    end
+
+    # Rejection paths
+
+    test "rejects file:// endpoint" do
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"} = error} =
+               Profile.new(
+                 endpoint: "file:///etc/passwd",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert error.message =~ ~s(scheme must be http or https)
+      assert error.message =~ ~s("file")
+    end
+
+    test "rejects ftp:// endpoint" do
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"} = error} =
+               Profile.new(
+                 endpoint: "ftp://example.com",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert error.message =~ ~s(scheme must be http or https)
+      assert error.message =~ ~s("ftp")
+    end
+
+    test "rejects endpoint without a scheme" do
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"} = error} =
+               Profile.new(
+                 endpoint: "not-a-url",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+
+      assert error.message =~ "http(s) URL with a host"
+    end
+
+    test "rejects empty-string endpoint" do
+      # fetch_required catches empty strings first; this still ends in
+      # {:error, _} and never reaches the Profile struct.
+      assert {:error, _} =
+               Profile.new(
+                 endpoint: "",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+    end
+
+    test "rejects endpoint with only a scheme" do
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"}} =
+               Profile.new(
+                 endpoint: "https://",
+                 bearer_token: "token",
+                 share_credentials_version: 1
+               )
+    end
+
+    test "rejects non-binary endpoint via from_map/1" do
+      # fetch_required also rejects non-binary values, but this documents the
+      # validate_endpoint contract.
+      assert {:error, _} =
+               Profile.from_map(%{
+                 "endpoint" => 42,
+                 "bearerToken" => "token",
+                 "shareCredentialsVersion" => 1
+               })
+    end
+
+    test "from_map/1 rejects file:// endpoint with structured error" do
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"}} =
+               Profile.from_map(%{
+                 "endpoint" => "file:///etc/passwd",
+                 "bearerToken" => "token",
+                 "shareCredentialsVersion" => 1
+               })
+    end
+
+    test "from_file/1 rejects fixture with file:// endpoint" do
+      path = Path.join(@fixtures_path, "bad_endpoint_profile.json")
+
+      assert {:error, %DeltaShare.Error{code: "INVALID_PROFILE"} = error} =
+               Profile.from_file(path)
+
+      assert error.message =~ ~s(scheme must be http or https)
+    end
+
+    test "new!/1 raises DeltaShare.Error for invalid endpoint" do
+      assert_raise DeltaShare.Error, ~r/scheme must be http or https/, fn ->
+        Profile.new!(
+          endpoint: "file:///etc/passwd",
+          bearer_token: "token",
+          share_credentials_version: 1
+        )
+      end
+    end
+
+    test "from_file!/1 raises DeltaShare.Error for fixture with invalid endpoint" do
+      path = Path.join(@fixtures_path, "bad_endpoint_profile.json")
+
+      assert_raise DeltaShare.Error, ~r/scheme must be http or https/, fn ->
+        Profile.from_file!(path)
       end
     end
   end
